@@ -531,4 +531,422 @@ ORDER BY
             }
         });
     }
+
+    //    public Task<IReadOnlyList<RetailItemResponse>> GetRetailAsync(string? itemCode,
+    //                                                                  IEnumerable<string>? warehouseCodes,
+    //                                                                  int? priceList = null,
+    //                                                                  int limit = 20,
+    //                                                                  int offset = 0)
+    //    {
+    //        limit = Math.Clamp(limit, 1, 100);
+    //        offset = Math.Max(offset, 0);
+
+    //        if (priceList is < 1)
+    //        {
+    //            throw new SapException(
+    //                ErrorCodes.SapOperationFailed,
+    //                "priceList must be 1 or greater.");
+    //        }
+
+    //        // Accept repeated parameters and comma-separated values, in any mix.
+    //        var codes = (warehouseCodes ?? Enumerable.Empty<string>())
+    //            .Where(x => !string.IsNullOrWhiteSpace(x))
+    //            .SelectMany(x => x.Split(',', StringSplitOptions.RemoveEmptyEntries))
+    //            .Select(x => x.Trim())
+    //            .Where(x => x.Length > 0)
+    //            .Distinct(StringComparer.OrdinalIgnoreCase)
+    //            .ToList();
+
+    //        if (codes.Count > 50)
+    //        {
+    //            throw new SapException(
+    //                ErrorCodes.SapOperationFailed,
+    //                "At most 50 warehouse codes can be requested at once.");
+    //        }
+
+    //        if (codes.Any(x => x.Length > 8))
+    //        {
+    //            throw new SapException(
+    //                ErrorCodes.SapOperationFailed,
+    //                "Each warehouse code must be at most 8 characters.");
+    //        }
+
+    //        // DoQuery has no parameters, so escape single quotes.
+    //        string? item = string.IsNullOrWhiteSpace(itemCode)
+    //            ? null
+    //            : itemCode.Trim().Replace("'", "''");
+
+    //        string whsIn = string.Join(", ",
+    //            codes.Select(x => $"'{x.Replace("'", "''")}'"));
+
+    //        string itemFilter = item is null ? "" : $"AND T0.ItemCode = '{item}'";
+    //        string whsFilterX = codes.Count == 0 ? "" : $"AND X.WhsCode IN ({whsIn})";
+    //        string whsFilterW = codes.Count == 0 ? "" : $"AND W.WhsCode IN ({whsIn})";
+
+    //        // Price column and join only when a price list is requested.
+    //        string priceSelect = priceList.HasValue
+    //            ? "P.Price"
+    //            : "CAST(NULL AS decimal(19,6)) AS Price";
+
+    //        string priceJoin = priceList.HasValue
+    //            ? $"LEFT JOIN ITM1 P WITH (NOLOCK) ON P.ItemCode = I.ItemCode AND P.PriceList = {priceList.Value}"
+    //            : "";
+
+    //        return StaTaskRunner.RunAsync<IReadOnlyList<RetailItemResponse>>(() =>
+    //        {
+    //            using var handle = _connectionService.Connect();
+    //            dynamic? recordSet = null;
+
+    //            try
+    //            {
+    //                recordSet = handle.GetBusinessObjectFromCandidates(
+    //                    SapObjectTypes.BoRecordsetCandidates,
+    //                    "query retail items");
+
+    //                string query = $@"
+    //SELECT
+    //    I.ItemCode,
+    //    I.ItemName,
+    //    I.VatGourpSa,
+    //    B.ItmsGrpNam,
+    //    I.CodeBars,
+    //    I.U_HSCode,
+    //    {priceSelect},
+    //    W.WhsCode,
+    //    H.WhsName,
+    //    W.OnHand
+    //FROM
+    //(
+    //    SELECT T0.ItemCode, T0.ItemName, T0.VatGourpSa, T0.CodeBars,
+    //           T0.U_HSCode, T0.ItmsGrpCod
+    //    FROM OITM T0 WITH (NOLOCK)
+    //    WHERE T0.U_ProdType = 'Retail'
+    //      {itemFilter}
+    //      AND EXISTS
+    //      (
+    //          SELECT 1 FROM OITW X WITH (NOLOCK)
+    //          WHERE X.ItemCode = T0.ItemCode
+    //            AND X.OnHand > 0
+    //            {whsFilterX}
+    //      )
+    //    ORDER BY T0.ItemCode
+    //    OFFSET {offset} ROWS FETCH NEXT {limit} ROWS ONLY
+    //) I
+    //INNER JOIN OITB B WITH (NOLOCK) ON B.ItmsGrpCod = I.ItmsGrpCod
+    //INNER JOIN OITW W WITH (NOLOCK) ON W.ItemCode = I.ItemCode AND W.OnHand > 0 {whsFilterW}
+    //LEFT JOIN OWHS H WITH (NOLOCK) ON H.WhsCode = W.WhsCode
+    //{priceJoin}
+    //ORDER BY I.ItemCode, W.WhsCode";
+
+    //                recordSet.DoQuery(query);
+
+    //                var items = new List<RetailItemResponse>();
+    //                var byCode = new Dictionary<string, RetailItemResponse>(
+    //                    StringComparer.OrdinalIgnoreCase);
+
+    //                while (!(bool)recordSet.EoF)
+    //                {
+    //                    string code =
+    //                        Convert.ToString(recordSet.Fields.Item("ItemCode").Value)
+    //                        ?? string.Empty;
+
+    //                    if (!byCode.TryGetValue(code, out var row))
+    //                    {
+    //                        object rawPrice = recordSet.Fields.Item("Price").Value;
+
+    //                        row = new RetailItemResponse
+    //                        {
+    //                            ItemCode = code,
+    //                            ItemName =
+    //                                Convert.ToString(recordSet.Fields.Item("ItemName").Value)
+    //                                ?? string.Empty,
+    //                            VatGroup = NullIfEmpty(recordSet.Fields.Item("VatGourpSa").Value),
+    //                            ItemGroupName = NullIfEmpty(recordSet.Fields.Item("ItmsGrpNam").Value),
+    //                            Barcode = NullIfEmpty(recordSet.Fields.Item("CodeBars").Value),
+    //                            HsCode = NullIfEmpty(recordSet.Fields.Item("U_HSCode").Value),
+    //                            PriceList = priceList,
+    //                            Price = rawPrice is null || rawPrice is DBNull
+    //                                ? null
+    //                                : Convert.ToDecimal(rawPrice)
+    //                        };
+
+    //                        byCode[code] = row;
+    //                        items.Add(row);
+    //                    }
+
+    //                    object rawOnHand = recordSet.Fields.Item("OnHand").Value;
+
+    //                    row.Warehouses.Add(new WarehouseStockResponse
+    //                    {
+    //                        WarehouseCode =
+    //                            Convert.ToString(recordSet.Fields.Item("WhsCode").Value)
+    //                            ?? string.Empty,
+    //                        WarehouseName =
+    //                            Convert.ToString(recordSet.Fields.Item("WhsName").Value)
+    //                            ?? string.Empty,
+    //                        OnHand = rawOnHand is null || rawOnHand is DBNull
+    //                            ? 0m
+    //                            : Convert.ToDecimal(rawOnHand)
+    //                    });
+
+    //                    recordSet.MoveNext();
+    //                }
+
+    //                return (IReadOnlyList<RetailItemResponse>)items;
+    //            }
+    //            catch (SapException)
+    //            {
+    //                throw;
+    //            }
+    //            catch (Exception ex)
+    //            {
+    //                throw new SapException(
+    //                    ErrorCodes.SapOperationFailed,
+    //                    $"Failed to retrieve retail items from SAP: {ex.Message}",
+    //                    innerException: ex);
+    //            }
+    //            finally
+    //            {
+    //                if (recordSet is not null && Marshal.IsComObject(recordSet))
+    //                {
+    //                    Marshal.FinalReleaseComObject(recordSet);
+    //                }
+    //            }
+    //        });
+
+
+    public Task<IReadOnlyList<RetailItemResponse>> GetRetailAsync(
+    string? itemCode,
+    IEnumerable<string>? warehouseCodes,
+    int? priceList = null,
+    int limit = 20,
+    int offset = 0)
+    {
+        limit = Math.Clamp(limit, 1, 100);
+        offset = Math.Max(offset, 0);
+
+        if (priceList is < 1)
+        {
+            throw new SapException(
+                ErrorCodes.SapOperationFailed,
+                "priceList must be 1 or greater.");
+        }
+
+        var codes = (warehouseCodes ?? Enumerable.Empty<string>())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .SelectMany(x => x.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            .Select(x => x.Trim())
+            .Where(x => x.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (codes.Count > 50)
+        {
+            throw new SapException(
+                ErrorCodes.SapOperationFailed,
+                "At most 50 warehouse codes can be requested at once.");
+        }
+
+        if (codes.Any(x => x.Length > 8))
+        {
+            throw new SapException(
+                ErrorCodes.SapOperationFailed,
+                "Each warehouse code must be at most 8 characters.");
+        }
+
+        string? item = string.IsNullOrWhiteSpace(itemCode)
+            ? null
+            : itemCode.Trim().Replace("'", "''");
+
+        string whsIn = string.Join(", ",
+            codes.Select(x => $"'{x.Replace("'", "''")}'"));
+
+        string itemFilter = item is null ? "" : $"AND T0.ItemCode = '{item}'";
+        string whsFilterX = codes.Count == 0 ? "" : $"AND X.WhsCode IN ({whsIn})";
+        string whsFilterW = codes.Count == 0 ? "" : $"AND W.WhsCode IN ({whsIn})";
+
+        // Only one specific list when requested; otherwise every list.
+        string priceFilter = priceList.HasValue
+            ? $"AND P.PriceList = {priceList.Value}"
+            : "";
+
+        // The page of items. Used by BOTH queries so they always agree.
+        string pageSql = $@"
+    SELECT T0.ItemCode, T0.ItemName, T0.VatGourpSa, T0.CodeBars,
+           T0.U_HSCode, T0.ItmsGrpCod
+    FROM OITM T0 WITH (NOLOCK)
+    WHERE T0.U_ProdType = 'Retail'
+      {itemFilter}
+      AND EXISTS
+      (
+          SELECT 1 FROM OITW X WITH (NOLOCK)
+          WHERE X.ItemCode = T0.ItemCode
+            AND X.OnHand > 0
+            {whsFilterX}
+      )
+    ORDER BY T0.ItemCode
+    OFFSET {offset} ROWS FETCH NEXT {limit} ROWS ONLY";
+
+        return StaTaskRunner.RunAsync<IReadOnlyList<RetailItemResponse>>(() =>
+        {
+            using var handle = _connectionService.Connect();
+            dynamic? recordSet = null;
+
+            try
+            {
+                recordSet = handle.GetBusinessObjectFromCandidates(
+                    SapObjectTypes.BoRecordsetCandidates,
+                    "query retail items");
+
+                // ---- Query 1: items and warehouses with stock ----
+                string itemsQuery = $@"
+SELECT
+    I.ItemCode,
+    I.ItemName,
+    I.VatGourpSa,
+    B.ItmsGrpNam,
+    I.CodeBars,
+    I.U_HSCode,
+    W.WhsCode,
+    H.WhsName,
+    W.OnHand
+FROM
+(
+{pageSql}
+) I
+INNER JOIN OITB B WITH (NOLOCK) ON B.ItmsGrpCod = I.ItmsGrpCod
+INNER JOIN OITW W WITH (NOLOCK) ON W.ItemCode = I.ItemCode AND W.OnHand > 0 {whsFilterW}
+LEFT JOIN OWHS H WITH (NOLOCK) ON H.WhsCode = W.WhsCode
+ORDER BY I.ItemCode, W.WhsCode";
+
+                recordSet.DoQuery(itemsQuery);
+
+                var items = new List<RetailItemResponse>();
+                var byCode = new Dictionary<string, RetailItemResponse>(
+                    StringComparer.OrdinalIgnoreCase);
+
+                while (!(bool)recordSet.EoF)
+                {
+                    string code =
+                        Convert.ToString(recordSet.Fields.Item("ItemCode").Value)
+                        ?? string.Empty;
+
+                    if (!byCode.TryGetValue(code, out var row))
+                    {
+                        row = new RetailItemResponse
+                        {
+                            ItemCode = code,
+                            ItemName =
+                                Convert.ToString(recordSet.Fields.Item("ItemName").Value)
+                                ?? string.Empty,
+                            VatGroup = NullIfEmpty(recordSet.Fields.Item("VatGourpSa").Value),
+                            ItemGroupName = NullIfEmpty(recordSet.Fields.Item("ItmsGrpNam").Value),
+                            Barcode = NullIfEmpty(recordSet.Fields.Item("CodeBars").Value),
+                            HsCode = NullIfEmpty(recordSet.Fields.Item("U_HSCode").Value)
+                        };
+
+                        byCode[code] = row;
+                        items.Add(row);
+                    }
+
+                    object rawOnHand = recordSet.Fields.Item("OnHand").Value;
+
+                    row.Warehouses.Add(new WarehouseStockResponse
+                    {
+                        WarehouseCode =
+                            Convert.ToString(recordSet.Fields.Item("WhsCode").Value)
+                            ?? string.Empty,
+                        WarehouseName =
+                            Convert.ToString(recordSet.Fields.Item("WhsName").Value)
+                            ?? string.Empty,
+                        OnHand = rawOnHand is null || rawOnHand is DBNull
+                            ? 0m
+                            : Convert.ToDecimal(rawOnHand)
+                    });
+
+                    recordSet.MoveNext();
+                }
+
+                // ---- Query 2: prices for the same page of items ----
+                if (items.Count > 0)
+                {
+                    string pricesQuery = $@"
+SELECT
+    I.ItemCode,
+    P.PriceList,
+    L.ListName,
+    P.Price
+FROM
+(
+{pageSql}
+) I
+INNER JOIN ITM1 P WITH (NOLOCK)
+    ON P.ItemCode = I.ItemCode
+   AND P.Price IS NOT NULL
+   {priceFilter}
+LEFT JOIN OPLN L WITH (NOLOCK) ON L.ListNum = P.PriceList
+ORDER BY I.ItemCode, P.PriceList";
+
+                    recordSet.DoQuery(pricesQuery);
+
+                    while (!(bool)recordSet.EoF)
+                    {
+                        string code =
+                            Convert.ToString(recordSet.Fields.Item("ItemCode").Value)
+                            ?? string.Empty;
+
+                        if (byCode.TryGetValue(code, out var target))
+                        {
+                            object rawPrice = recordSet.Fields.Item("Price").Value;
+
+                            target.Prices.Add(new PriceResponse
+                            {
+                                PriceList = Convert.ToInt32(
+                                    recordSet.Fields.Item("PriceList").Value),
+                                PriceListName = NullIfEmpty(
+                                    recordSet.Fields.Item("ListName").Value),
+                                Price = rawPrice is null || rawPrice is DBNull
+                                    ? 0m
+                                    : Convert.ToDecimal(rawPrice)
+                            });
+                        }
+
+                        recordSet.MoveNext();
+                    }
+                }
+
+                return (IReadOnlyList<RetailItemResponse>)items;
+            }
+            catch (SapException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new SapException(
+                    ErrorCodes.SapOperationFailed,
+                    $"Failed to retrieve retail items from SAP: {ex.Message}",
+                    innerException: ex);
+            }
+            finally
+            {
+                if (recordSet is not null && Marshal.IsComObject(recordSet))
+                {
+                    Marshal.FinalReleaseComObject(recordSet);
+                }
+            }
+        });
+
+        static string? NullIfEmpty(object? v)
+        {
+            var s = Convert.ToString(v);
+            return string.IsNullOrWhiteSpace(s) ? null : s;
+        }
+    }
+
+    static string? NullIfEmpty(object? v)
+    {
+        var s = Convert.ToString(v);
+        return string.IsNullOrWhiteSpace(s) ? null : s;
+    }
 }

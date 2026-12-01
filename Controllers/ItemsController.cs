@@ -40,6 +40,19 @@ public class ItemsController : ControllerBase
             items, correlationId, "Items retrieved successfully"));
     }
 
+    [HttpGet("retail")]
+    public async Task<IActionResult> GetRetail([FromQuery] GetRetailItemsRequest request)
+    {
+        var correlationId = HttpContext.GetCorrelationId();
+
+        var items = await _itemService.GetRetailAsync(
+            request.ItemCode, request.WarehouseCode,
+            request.PriceList, request.Limit, request.Offset);
+
+        return Ok(ApiResponse<IReadOnlyList<RetailItemResponse>>.Ok(
+            items, correlationId, "Retail items retrieved successfully"));
+    }
+
     [HttpGet("{itemCode}")]
     public async Task<IActionResult> GetByItemCode(string itemCode)
     {
